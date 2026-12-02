@@ -4,9 +4,9 @@ dist/
 .void-wrangler.jsonc
 .wrangler/
 .cloudflare/
+# 手元の値は .env だけに置く。Void は .env.example などほかの dotenv ファイルがあるとビルドを止めるので、例のファイルは置かない
 .env
 .env.*
-!.env.example
 *.tsbuildinfo
 .DS_Store
 # void init が node_modules へ張るリンク

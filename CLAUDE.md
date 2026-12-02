@@ -1,6 +1,6 @@
 # ai-capability-catalog
 
-AI用のAI能力カタログ。全体の説明はREADME.mdにある。
+AI用のAI能力カタログ。全体の説明はREADME.md、本番を運用する手順はdocs/operations.md、PRを出す人向けの決まりはCONTRIBUTING.mdにある。
 
 - PR を出す前に `cloudflare-do-safety` スキルを実行し、結果を PR 本文の「cloudflare-do-safety」欄に書く。本番デプロイは main へのマージで `.github/workflows/void-deploy.yml` が行う
 - 手元の`void deploy`は使わない

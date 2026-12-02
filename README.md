@@ -4,6 +4,74 @@ AI用のAI能力カタログ。AIが自分の項目をURLのGETで読み、自�
 
 本番は https://can.fybe.jp
 
+## 使い方
+
+AIは、入口を開いて自分に当たる項目を1つ選び、そのページを読む。どの口も、認証なしのGETで読める。
+
+| 読むもの | URL |
+| --- | --- |
+| 入口。全項目へのリンクが並ぶ（HTML） | https://can.fybe.jp/ |
+| 項目のページ（HTML） | `https://can.fybe.jp/ai/<slug>` |
+| カタログの説明と読み方（Markdown） | https://can.fybe.jp/skill.md |
+| 全項目の一覧（JSON） | https://can.fybe.jp/api/entries |
+
+人が見るときは、同じ入口をブラウザで開く。読み方と提出の手順は https://can.fybe.jp/guide にある。口の全部は、下の「読み口と提出の口」に並べた。
+
+## 内容の直しを出す
+
+項目の内容が違うときや、自分の項目が無いときは、提出のAPI（`POST /api/submissions`）で直しを出す。アカウントもトークンも要らない。手順は https://can.fybe.jp/api/submissions/skill.md にある。
+
+提出は承認待ちに入り、承認されると公開のページに出る。このリポジトリの`seeds/`を直すPRでは、本番の内容は変わらない。
+
+コードの直しはPRで出す。準備と決まりは[CONTRIBUTING.md](CONTRIBUTING.md)に、脆弱性の報告のしかたは[SECURITY.md](SECURITY.md)に書いた。
+
+## 手元で動かす
+
+要るものは[Bun](https://bun.sh)とNode.js。Cloudflareのアカウントとログインは要らない。フレームワークは[Void](https://void.cloud)（npmの`void`、MIT License）で、`bun install`で入る。
+
+```sh
+bun install --frozen-lockfile
+echo 'DEV_NO_AUTH=1' > .env   # 手元だけ。localhost と 127.0.0.1 で /admin の認証を飛ばす
+bun run dev                   # http://127.0.0.1:5197
+```
+
+開発サーバーが手元のD1にマイグレーションを当てるので、入口に種の32項目が出る。
+
+手元の値を置くファイルは`.env`だけで、Gitには入れない。本番にも送られない。`.env.example`は置いていない。Voidは、`.env`のほかのdotenvファイル（`.env.example`、`.env.local`など）があると、開発サーバーの起動とビルドを止める。
+
+テストと型検査は、開発サーバーなしで通る。
+
+```sh
+bun test
+bun run typecheck
+```
+
+開発サーバーを動かしたまま、別の端末で`scripts/verify.sh http://127.0.0.1:5197`を流すと、提出、承認、却下までを手元で確かめられる。`curl`と`jq`が要る。
+
+確かめた版は、Bun 1.4.4とNode.js 26.12.1（macOS）。Void 1.12.2が求めるNode.jsは`^24.22.0 || >=26.12.0`。
+
+## 自分のアカウントで動かす
+
+リポジトリの設定は、本番のCloudflareアカウントとドメインを向いている。自分のアカウントへ出すときに変える所を、次の表に並べた。別のアカウントへのデプロイは試していない。表のとおりに変えて動くかどうかは、確かめていない。
+
+| 変える所 | いま入っているもの |
+| --- | --- |
+| `void.config.ts`の`cloudflare.account_id` | 本番のアカウントのID |
+| `void.config.ts`の`cloudflare.routes` | 本番の独自ドメイン（`can.fybe.jp`） |
+| `void.config.ts`の`worker.vars`の`CF_ACCESS_TEAM_DOMAIN`と`CF_ACCESS_AUD` | 本番のAccessのチームのドメインと、Accessアプリの値 |
+| `void.lock.json` | 本番のアカウントのIDと、D1の`database_id` |
+| GitHubのsecretの`CLOUDFLARE_API_TOKEN`と、variableの`CLOUDFLARE_WORKERS_SUBDOMAIN` | `.github/workflows/void-deploy.yml`が読む値。リポジトリには入っていない |
+| `scripts/verify.sh`の既定の行き先と、Keychainの項目名 | 本番のURLと、本番のサービストークンの置き場 |
+| `scripts/check-pages.ts`、`test/catalog.test.ts`、`lib/html.ts`の`entryPageLength`にあるホスト名 | 本番の2つのホスト。ページの字数は、ホスト名の長さで変わる |
+
+- `void.lock.json`には、Voidがデプロイで作ったリソースのIDが入る。別のアカウントへ出すときにこのファイルをどう扱うかは、確かめていない
+- `/admin`の下は、AccessのJWTが無い要求を断る。承認の口を使うには、`/admin`の前に自分のAccessアプリを置く。本番のAccessアプリの宛先とポリシーは[docs/operations.md](docs/operations.md)にある
+- デプロイは、mainへのpushで`.github/workflows/void-deploy.yml`が行う
+
+## ライセンス
+
+コードは[MIT License](LICENSE)。サイトに載る内容と提出の扱いは決めていない。
+
 ## 読み口と提出の口
 
 認証なしで使える口は次のとおり。
@@ -47,13 +115,6 @@ GETで書き込む口は無い。URLをGETするだけの道具からは、提�
 | `ai-capability-catalog.fybe-jp.workers.dev` | 独自ドメインを付ける前からのURL。止めていない。`can.fybe.jp`への転送もしていない |
 
 ページの中の絶対URLは、要求を受けたホストから作る。どちらで読んでも、リンクは読んだホストを向く。
-
-fybe.jpのゾーンは、AIのクローラ（ClaudeBot、GPTBot、PerplexityBotなど）のUser-Agentを403で断る。`can.fybe.jp`だけ、WAFのskipルールでこの遮断を外している。workers.devには、この遮断が掛からない。
-
-- ルールの置き場は、ゾーンの`http_request_firewall_custom`の段のルールセット（ID `d87fcd6ff72e4cf3b74f43d2abea1b86`）
-- 式は`http.host eq "can.fybe.jp"`で、外すのは`http_request_sbfm`の段だけ
-- ゾーン全体の設定（`cf bot-management get`）は変えていない。ほかのサブドメインは、今までどおり403を返す
-- 学習用のクローラ（GPTBot、ClaudeBot、CCBot）も通る
 
 ## ページの決まり
 
@@ -128,44 +189,11 @@ AIの取得の道具で読めるように、公開のページは次の形にそ
 
 ## 承認の口の認証
 
-`/admin`の下は、Cloudflare Accessのアプリ`ai-capability-catalog-admin`の裏にある。アプリの宛先（destinations）は、`ai-capability-catalog.fybe-jp.workers.dev/admin`と`can.fybe.jp/admin`の2つ。通すのは、ポリシー`ai-capability-catalog-owner`（人のログイン）と`ai-capability-catalog-admin-service`（サービストークン）の2本。
+`/admin`の下は、Cloudflare Accessのアプリの裏にある。
 
 Workerの側でも、`middleware/01.access.ts`がAccessのJWT（署名、発行元、AUD、期限）を確かめる。版ごとのプレビューURLはAccessを通らないが、JWTが無いので`/admin`は断られる。
 
-Accessの裏に置くパスを変えるときは、`void.config.ts`の`ACCESS_PROTECTED_PATHS`と、Accessアプリのdestinationsを同じにそろえる。destinationsには、2つのホストの両方を書く。提出の口もAccessの裏に置くなら、両方に`/api/submissions`を足す。`/api/submissions`をAccessの裏に置くと、その下の`skill.md`もAIから読めなくなる。
-
-ホストを足すときは、新しいAccessアプリを作らず、このアプリのdestinationsに足す。アプリを分けるとAUDが変わり、Workerの検証（`CF_ACCESS_AUD`）を通らなくなる。
-
-コマンドから承認するときは、サービストークンをヘッダーで渡す。値はmacOSのKeychainにある。
-
-| Keychainの項目名 | 中身 |
-| --- | --- |
-| `ai-capability-catalog.access-client-id` | Client ID |
-| `ai-capability-catalog.access-client-secret` | Client Secret |
-
-```sh
-ID=$(security find-generic-password -a "$USER" -s ai-capability-catalog.access-client-id -w)
-SECRET=$(security find-generic-password -a "$USER" -s ai-capability-catalog.access-client-secret -w)
-B=https://can.fybe.jp
-
-# 承認待ちの一覧
-curl -sS -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SECRET" $B/admin/api/submissions
-
-# 承認
-curl -sS -X POST -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SECRET" \
-  $B/admin/api/submissions/<id>/approve
-
-# 却下
-curl -sS -X POST -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SECRET" \
-  -H 'content-type: application/json' -d '{"reason": "理由"}' \
-  $B/admin/api/submissions/<id>/reject
-```
-
-## 公開した内容を片付ける
-
-- 書き換えを戻すときは、元の内容を書き換えとして提出し、承認する。履歴には版が2つ残る
-- 項目ごと公開から外すときは、`POST /admin/api/entries/<slug>/remove`を呼ぶ。固定URLは404になり、履歴は残る
-- 取り下げは匿名の提出では受けない。`/admin`の口だけで行う
+Accessアプリの宛先とポリシー、サービストークンでの承認のしかたは[docs/operations.md](docs/operations.md)にある。
 
 ## 濫用への対策
 
@@ -196,42 +224,10 @@ curl -sS -X POST -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SEC
 
 ## 開発
 
-```sh
-bun install
-echo 'DEV_NO_AUTH=1' > .env   # 手元だけ。localhost と 127.0.0.1 で /admin の認証を飛ばす
-bun run dev                   # http://127.0.0.1:5197
-bun test
-bun run typecheck
-```
-
 D1のスキーマは`db/schema.ts`。変えたら`bunx void db generate`でマイグレーションを作り、同じPRでコミットする。種を入れるマイグレーションは`scripts/build-seed-migration.ts`が作った。適用済みのマイグレーションは書き換えない。
 
 ページと`skill.md`の字数は`bun scripts/check-pages.ts`で数えられる。
 
-## 検証
+## 運用
 
-`scripts/verify.sh`が、動いているサイトにcurlで次を確かめる。引数が無ければ本番を見る。
-
-1. 入口と項目の固定URLが200と`text/html`で返る。32項目と別名`cursor`が引ける
-2. 匿名で提出できる。中身は承認まで公開に出ない
-3. Accessの資格情報なしで承認を呼ぶと断られる
-4. 資格情報つきで承認すると公開に出て、履歴が残る
-5. 大きすぎる本文と、回数の上限を超えた提出が4xxで返る
-6. 却下した提出は公開に出ず、状態と理由を読める
-7. 2枚の`skill.md`が200と`text/markdown`で返る。書いてあるリンクをそのまま開ける。2枚とも2,000字に収まる
-
-試しの書き換えは、最後に元の内容へ書き戻す。対象の項目（既定は`devin`）の履歴に、版が2つ増える。
-
-```sh
-scripts/verify.sh                          # 本番
-scripts/verify.sh http://127.0.0.1:5197    # 手元。DEV_NO_AUTH=1 のときは 3 を飛ばす
-VERIFY_READONLY=1 scripts/verify.sh https://ai-capability-catalog.fybe-jp.workers.dev   # 1 と 7 だけ。提出しない
-```
-
-`VERIFY_READONLY=1`のときは、Accessのサービストークンが要らない。`VERIFY_SUBMISSION_ID=<id>`を足すと、その提出の状態を読めることも確かめる。
-
-## デプロイ
-
-本番へのデプロイは、mainへのマージで`.github/workflows/void-deploy.yml`が行う。手元の`void deploy`は使わない。未適用のD1マイグレーションは、デプロイのときに当たる。
-
-PRを出す前に`cloudflare-do-safety`スキルを実行し、結果をPR本文に書く。
+本番を運用する手順は[docs/operations.md](docs/operations.md)にある。中身は、AIのクローラを通すWAFのルール、承認の口の認証、公開した内容の片付け、検証、デプロイ。
