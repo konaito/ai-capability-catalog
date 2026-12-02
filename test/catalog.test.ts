@@ -8,7 +8,9 @@ import { entryPage, entryPageLength, indexPages, statusPage, textLength } from "
 import { SEED_ENTRIES } from "../seeds/build";
 import { SEED_ROWS } from "../seeds/table";
 
-const ORIGIN = "https://ai-capability-catalog.fybe-jp.workers.dev";
+const ORIGIN = "https://can.fybe.jp";
+// ページを配っているホストの全部。字数は、長いほうの origin でも上限に収まることを見る
+const ORIGINS = [ORIGIN, "https://ai-capability-catalog.fybe-jp.workers.dev"];
 
 describe("種", () => {
   test("32項目あり、slug も名前も重ならない", () => {
@@ -50,28 +52,34 @@ describe("ページの字数", () => {
     for (const e of SEED_ENTRIES) expect(entryPageLength(e)).toBeLessThanOrEqual(PAGE_BUDGET);
   });
 
-  test("入口は1枚に収まり、32項目の全部へ絶対 URL のリンクがある", () => {
+  test.each(ORIGINS)("入口は1枚に収まり、32項目の全部へ絶対 URL のリンクがある（%s）", (origin) => {
     const pages = indexPages(
-      ORIGIN,
+      origin,
       SEED_ENTRIES.map((e) => ({ slug: e.slug, entryId: e.id })),
     );
     expect(pages.length).toBe(1);
     expect(textLength(pages[0])).toBeLessThanOrEqual(PAGE_BUDGET);
-    for (const e of SEED_ENTRIES) expect(pages[0]).toContain(`href="${ORIGIN}/ai/${e.slug}"`);
+    for (const e of SEED_ENTRIES) expect(pages[0]).toContain(`href="${origin}/ai/${e.slug}"`);
   });
 
-  test("項目が増えたら入口を分け、どのページも上限に収まり、全項目が載る", () => {
+  test.each(ORIGINS)("項目が増えたら入口を分け、どのページも上限に収まり、全項目が載る（%s）", (origin) => {
     const rows = Array.from({ length: 200 }, (_, i) => ({ slug: `some-agent-surface-${i}`, entryId: `some-agent<surface-${i}>` }));
-    const pages = indexPages(ORIGIN, rows);
+    const pages = indexPages(origin, rows);
     expect(pages.length).toBeGreaterThan(1);
     for (const p of pages) expect(textLength(p)).toBeLessThanOrEqual(PAGE_BUDGET);
-    for (const r of rows) expect(pages.filter((p) => p.includes(`href="${ORIGIN}/ai/${r.slug}"`)).length).toBe(1);
-    expect(pages[0]).toContain(`href="${ORIGIN}/list/2"`);
+    for (const r of rows) expect(pages.filter((p) => p.includes(`href="${origin}/ai/${r.slug}"`)).length).toBe(1);
+    expect(pages[0]).toContain(`href="${origin}/list/2"`);
   });
 
-  test("手順のページも上限に収まる", () => {
-    expect(textLength(guidePage(ORIGIN))).toBeLessThanOrEqual(PAGE_BUDGET);
-    expect(skillMd(ORIGIN)).toContain(`${ORIGIN}/api/submissions`);
+  test.each(ORIGINS)("手順のページも上限に収まる（%s）", (origin) => {
+    expect(textLength(guidePage(origin))).toBeLessThanOrEqual(PAGE_BUDGET);
+    expect(skillMd(origin)).toContain(`${origin}/api/submissions`);
+  });
+
+  test("ページの中の絶対 URL は、渡した origin だけを向く", () => {
+    const other = ORIGINS[1];
+    const rows = SEED_ENTRIES.map((e) => ({ slug: e.slug, entryId: e.id }));
+    for (const text of [...indexPages(ORIGIN, rows), guidePage(ORIGIN), skillMd(ORIGIN)]) expect(text).not.toContain(other);
   });
 });
 

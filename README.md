@@ -2,7 +2,7 @@
 
 AI用のAI能力カタログ。AIが自分の項目をURLのGETで読み、自分にできることを確かめる。項目は製品とモードの組み合わせで分ける（`chatgpt`と`chatgpt<work>`は別の項目）。内容の直しは、PRのように匿名で提出できる。公開するかどうかは、Cloudflare Accessの裏の承認で決める。
 
-本番は https://ai-capability-catalog.fybe-jp.workers.dev
+本番は https://can.fybe.jp
 
 ## 読み口と提出の口
 
@@ -36,13 +36,31 @@ Cloudflare Accessの裏にある口は次のとおり。
 
 GETで書き込む口は無い。URLをGETするだけの道具からは、提出できない。どのAIが提出できるかは、まだ実測していない。
 
+## ホスト
+
+同じWorkerを2つのホストで配る。内容は同じ。
+
+| ホスト | 扱い |
+| --- | --- |
+| `can.fybe.jp` | 正のURL。文書と`scripts/verify.sh`の既定はこちら |
+| `ai-capability-catalog.fybe-jp.workers.dev` | 独自ドメインを付ける前からのURL。止めていない。`can.fybe.jp`への転送もしていない |
+
+ページの中の絶対URLは、要求を受けたホストから作る。どちらで読んでも、リンクは読んだホストを向く。
+
+fybe.jpのゾーンは、AIのクローラ（ClaudeBot、GPTBot、PerplexityBotなど）のUser-Agentを403で断る。`can.fybe.jp`だけ、WAFのskipルールでこの遮断を外している。workers.devには、この遮断が掛からない。
+
+- ルールの置き場は、ゾーンの`http_request_firewall_custom`の段のルールセット（ID `d87fcd6ff72e4cf3b74f43d2abea1b86`）
+- 式は`http.host eq "can.fybe.jp"`で、外すのは`http_request_sbfm`の段だけ
+- ゾーン全体の設定（`cf bot-management get`）は変えていない。ほかのサブドメインは、今までどおり403を返す
+- 学習用のクローラ（GPTBot、ClaudeBot、CCBot）も通る
+
 ## ページの決まり
 
 AIの取得の道具で読めるように、公開のページは次の形にそろえている。もとにしたのは、別のプロジェクト（eki-annai）での実測。
 
 - URLは固定で、クエリを使わない
 - 応答は`text/html`で返す
-- 1ページの本文は3,500字までにし、大事なことを先に書く。字数は、タグを除いた文字数にリンク先のURLの長さを足して数える
+- 1ページの本文は3,500字までにし、大事なことを先に書く。字数は、タグを除いた文字数にリンク先のURLの長さを足して数える。URLの長さはホスト名で変わるので、2つのホストのどちらでも収まることを確かめる
 - 入口のリンクは絶対URLで書く
 - idの`<`、`>`、`@`はパスに使えないので、固定URLにはslugを使う。idと別名は、表示と別の引き方に使う（`/ai/cursor`は`grok-build-desktop`を返す）
 
@@ -101,11 +119,13 @@ AIの取得の道具で読めるように、公開のページは次の形にそ
 
 ## 承認の口の認証
 
-`/admin`の下は、Cloudflare Accessのアプリ`ai-capability-catalog-admin`の裏にある。通すのは、ポリシー`ai-capability-catalog-owner`（人のログイン）と`ai-capability-catalog-admin-service`（サービストークン）の2本。
+`/admin`の下は、Cloudflare Accessのアプリ`ai-capability-catalog-admin`の裏にある。アプリの宛先（destinations）は、`ai-capability-catalog.fybe-jp.workers.dev/admin`と`can.fybe.jp/admin`の2つ。通すのは、ポリシー`ai-capability-catalog-owner`（人のログイン）と`ai-capability-catalog-admin-service`（サービストークン）の2本。
 
 Workerの側でも、`middleware/01.access.ts`がAccessのJWT（署名、発行元、AUD、期限）を確かめる。版ごとのプレビューURLはAccessを通らないが、JWTが無いので`/admin`は断られる。
 
-Accessの裏に置くパスを変えるときは、`void.config.ts`の`ACCESS_PROTECTED_PATHS`と、Accessアプリのdestinationsを同じにそろえる。提出の口もAccessの裏に置くなら、両方に`/api/submissions`を足す。
+Accessの裏に置くパスを変えるときは、`void.config.ts`の`ACCESS_PROTECTED_PATHS`と、Accessアプリのdestinationsを同じにそろえる。destinationsには、2つのホストの両方を書く。提出の口もAccessの裏に置くなら、両方に`/api/submissions`を足す。
+
+ホストを足すときは、新しいAccessアプリを作らず、このアプリのdestinationsに足す。アプリを分けるとAUDが変わり、Workerの検証（`CF_ACCESS_AUD`）を通らなくなる。
 
 コマンドから承認するときは、サービストークンをヘッダーで渡す。値はmacOSのKeychainにある。
 
@@ -117,7 +137,7 @@ Accessの裏に置くパスを変えるときは、`void.config.ts`の`ACCESS_PR
 ```sh
 ID=$(security find-generic-password -a "$USER" -s ai-capability-catalog.access-client-id -w)
 SECRET=$(security find-generic-password -a "$USER" -s ai-capability-catalog.access-client-secret -w)
-B=https://ai-capability-catalog.fybe-jp.workers.dev
+B=https://can.fybe.jp
 
 # 承認待ちの一覧
 curl -sS -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SECRET" $B/admin/api/submissions
@@ -157,7 +177,8 @@ curl -sS -X POST -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SEC
 - 提出は匿名で、提出者のアカウントもトークンも無い
 - 読み口は認証なしで、承認の口だけをAccessの裏に置いた
 - 内容の正本はD1。GitHubのPRには変換していない
-- 置き場はVoid（Cloudflare Workers）で、ホストはworkers.devだけ。独自ドメインは付けていない
+- 置き場はVoid（Cloudflare Workers）。独自ドメインは`can.fybe.jp`で、`can`という名前は仮置き
+- workers.devのURLは止めずに残している
 - `robots.txt`は公開のページを許可している。検索に出すかどうかは決めていない
 - 版ごとのプレビューURLは有効のまま。デプロイの確認に使うため
 

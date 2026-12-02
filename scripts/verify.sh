@@ -12,7 +12,7 @@
 # 回数の上限の確認は最後に行う。終わったあと1分ほどは、同じ接続元からの提出が 429 になる。
 set -u
 
-ORIGIN="${1:-https://ai-capability-catalog.fybe-jp.workers.dev}"
+ORIGIN="${1:-https://can.fybe.jp}"
 SLUG="${VERIFY_SLUG:-devin}"
 MARK="verify-$(date +%s)-$RANDOM"
 FAIL=0

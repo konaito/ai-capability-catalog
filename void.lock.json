@@ -5,6 +5,12 @@
     "account_id": "9b67e2ec0e2cf3359289e1fc860d3777",
     "workers_dev": true,
     "preview_urls": true,
+    "routes": [
+      {
+        "pattern": "can.fybe.jp",
+        "custom_domain": true
+      }
+    ],
     "observability": {
       "enabled": true
     }
@@ -24,7 +30,13 @@
         "database_id": "c780b265-b5ee-4b32-95e9-44264cda5cb7",
         "migrations_dir": "./db/migrations"
       }
+    ],
+    "routes": [
+      {
+        "pattern": "can.fybe.jp",
+        "custom_domain": true
+      }
     ]
   },
-  "text": "{\n  \"name\": \"ai-capability-catalog\",\n  \"account_id\": \"9b67e2ec0e2cf3359289e1fc860d3777\",\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"observability\": {\n    \"enabled\": true\n  },\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"ai-capability-catalog-db\",\n      \"database_id\": \"c780b265-b5ee-4b32-95e9-44264cda5cb7\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ]\n}\n"
+  "text": "{\n  \"name\": \"ai-capability-catalog\",\n  \"account_id\": \"9b67e2ec0e2cf3359289e1fc860d3777\",\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"observability\": {\n    \"enabled\": true\n  },\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"ai-capability-catalog-db\",\n      \"database_id\": \"c780b265-b5ee-4b32-95e9-44264cda5cb7\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ],\n  \"routes\": [\n    {\n      \"pattern\": \"can.fybe.jp\",\n      \"custom_domain\": true\n    }\n  ]\n}\n"
 }
