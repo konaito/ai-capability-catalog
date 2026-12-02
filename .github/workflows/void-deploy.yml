@@ -1,0 +1,33 @@
+name: Deploy to Cloudflare
+on:
+  push:
+    branches: [main]
+
+# 走っているデプロイを、後の push で中断させない。中断すると 0% の版が残り、次のデプロイが止まる
+concurrency:
+  group: void-cloudflare-deploy-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          check-latest: true
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # 版にプレビュー URL が無いときに、workers.dev で起動を確かめるためのサブドメイン
+          CLOUDFLARE_WORKERS_SUBDOMAIN: ${{ vars.CLOUDFLARE_WORKERS_SUBDOMAIN }}
+        # 起動の確認（/__void/ready）は /admin の外なので、Access の資格情報は要らない
+        run: bunx void deploy --platform cloudflare
