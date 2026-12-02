@@ -3,6 +3,9 @@
 // 1ページの本文（タグを除いた文字数に、リンク先の URL の長さを足した数）の上限。
 // 実測（eki-annai、2026-11-17）: Gemini の 3.5 Flash-Lite は text/html の先頭 4,000〜6,000 字の間までしか読まなかった
 export const PAGE_BUDGET = 3500;
+// skill.md 1枚の字数の上限。Markdown の全文（frontmatter と URL を含む）の文字数で数える。
+// 1枚を小さく保ち、手順ごとに分けて、ルートの skill.md から絶対 URL でたどる。scripts/verify.sh もこの行を読む
+export const SKILL_BUDGET = 2000;
 
 // 提出の本文の大きさ（バイト）
 export const MAX_BODY_BYTES = 16 * 1024;

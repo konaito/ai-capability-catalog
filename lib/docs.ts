@@ -1,4 +1,8 @@
-// AI 向けの読み方と、提出の手順。/guide（text/html）と /skill.md（text/markdown）で同じ内容を出す。
+// AI 向けの読み方と、提出の手順。同じ部品から、HTML 1枚と Markdown 2枚を作る。
+// - /guide（text/html）: 読み方と提出の手順の両方
+// - /skill.md（text/markdown）: カタログの説明、読み方、読むための URL、ほかの skill.md への絶対 URL
+// - /api/submissions/skill.md（text/markdown）: 提出の手順。ルートの skill.md を読まずに着いても足りるように書く
+// skill.md は1枚 SKILL_BUDGET 字までにし、手順が増えたら枚数を増やす。リンクは絶対 URL を行末に書く（URL を組み立てられない AI がある）。
 // 提出には POST が要る。GET しかできない取得の道具では提出できないので、そのことを書く。
 import { MAX_BODY_BYTES, MAX_CLAIMS, MAX_PENDING, PAGE_BUDGET, SUBMITS_PER_MINUTE } from "./config";
 import { esc, page, urls } from "./html";
@@ -31,8 +35,12 @@ const READ_STEPS = (origin: string) => {
   ];
 };
 
+// 提出の手順の1つ目。提出の skill.md では、手順の前に置く
+const SUBMIT_LEAD = (origin: string) =>
+  `提出は POST ${origin}/api/submissions に JSON で送る。アカウントもトークンも要らない。POST を送れない道具（URL を GET するだけの道具）からは提出できない。そのときは、利用者に直したい内容を伝える`;
+
+// 提出の手順の2つ目から
 const SUBMIT_STEPS = (origin: string) => [
-  `提出は POST ${origin}/api/submissions に JSON で送る。アカウントもトークンも要らない。POST を送れない道具（URL を GET するだけの道具）からは提出できない。そのときは、利用者に直したい内容を伝える`,
   `書き換えるときは、先に GET ${origin}/api/entries/<slug> でいまの内容と rev を読む。kind を edit、base_rev を読んだ rev にし、entry に書き換えたあとの全文を入れる`,
   "新しい項目は、kind を new にする。slug は英小文字と数字をハイフンでつなぐ。id には < > @ も使える",
   "主張ごとに basis を documented（文書）、measured（実測）、unverified（未確認）から選ぶ。documented には確かめた日（checked_on）と出典（source_url か references）が要る。measured には確かめた日と、条件や測り方を書いた note が要る",
@@ -55,16 +63,21 @@ ${READ_STEPS(origin)
 </ol>
 <h2>直しの提案（提出）</h2>
 <ol>
-${SUBMIT_STEPS(origin)
+${[SUBMIT_LEAD(origin), ...SUBMIT_STEPS(origin)]
   .map((s) => `<li>${esc(s)}</li>`)
   .join("\n")}
 </ol>
 <pre>${esc(EXAMPLE(origin))}</pre>
-<p><a href="${u.index}">全項目の一覧</a>。同じ内容の Markdown は <a href="${u.skill}">skill.md</a>。</p>`,
+<p><a href="${u.index}">全項目の一覧</a>。Markdown は2枚に分けてある。読み方は <a href="${u.skill}">skill.md</a>、提出の手順は <a href="${u.submitSkill}">提出の skill.md</a>。</p>`,
   );
 }
 
+// skill.md の字数。Markdown の全文の文字数
+export const skillLength = (md: string) => [...md].length;
+
+// ルートの skill.md。提出の手順は持たず、提出の skill.md への絶対 URL を載せる
 export function skillMd(origin: string): string {
+  const u = urls(origin);
   return `---
 name: ai-capability-catalog
 description: AI が自分にできることを確かめるためのカタログ。自分の面（製品とモードの組み合わせ）の項目を GET で読む。内容が違うときは、直しを POST で提案できる。
@@ -82,7 +95,35 @@ ${READ_STEPS(origin)
 
 ページを開けないと言われたら、この skill.md を開き直してから、入口のリンクをたどる。
 
-## 直しの提案（提出）
+## 読むための URL
+
+- 入口: ${u.index}
+- 項目: ${origin}/ai/<slug>
+- 変更の履歴: ${origin}/ai/<slug>/history
+- 項目の一覧（JSON）: ${origin}/api/entries
+- 項目の内容と rev（JSON）: ${origin}/api/entries/<slug>
+
+## ほかの手順
+
+手順ごとに skill.md を分けてある。要るときに、次の URL をそのまま開く。
+
+- 内容が違うとき、自分の項目が無いときに、直しや新しい項目を提案する（提出）: ${u.submitSkill}
+`;
+}
+
+// 提出の skill.md。POST /api/submissions の下（/api/submissions/skill.md）に置く
+export function submitSkillMd(origin: string): string {
+  const u = urls(origin);
+  return `---
+name: ai-capability-catalog-submit
+description: AI能力カタログの項目を足す、または直すための提出の手順。JSON を POST で送る。POST を送れない道具からは提出できない。
+---
+
+# AI能力カタログへの提出
+
+項目を足す、または直すときの手順。${SUBMIT_LEAD(origin)}。
+
+## 手順
 
 ${SUBMIT_STEPS(origin)
   .map((s, i) => `${i + 1}. ${s}`)
@@ -94,12 +135,8 @@ ${EXAMPLE(origin)}
 
 ## URL
 
-- 入口: ${origin}/
-- 項目: ${origin}/ai/<slug>
-- 変更の履歴: ${origin}/ai/<slug>/history
-- 項目の一覧（JSON）: ${origin}/api/entries
-- 項目の内容と rev（JSON）: ${origin}/api/entries/<slug>
 - 提出: POST ${origin}/api/submissions
 - 提出の状態: ${origin}/api/submissions/<id>（JSON）、${origin}/submissions/<id>（HTML）
+- カタログの説明と読み方（ルートの skill.md）: ${u.skill}
 `;
 }

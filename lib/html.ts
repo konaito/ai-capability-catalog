@@ -44,6 +44,7 @@ export function urls(origin: string) {
     history: (slug: string) => `${origin}/ai/${slug}/history`,
     guide: `${origin}/guide`,
     skill: `${origin}/skill.md`,
+    submitSkill: `${origin}/api/submissions/skill.md`,
     submission: (id: string) => `${origin}/submissions/${id}`,
   };
 }

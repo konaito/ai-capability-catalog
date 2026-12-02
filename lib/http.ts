@@ -92,3 +92,5 @@ export function errorResponse(c: Context, e: unknown) {
 
 // 公開の HTML の応答に付けるヘッダー。AI の取得の道具が古い内容を使い回さないようにする
 export const HTML_HEADERS = { "Cache-Control": "no-cache" };
+// skill.md の応答に付けるヘッダー。どの skill.md も同じにする
+export const MD_HEADERS = { "Content-Type": "text/markdown; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache" };

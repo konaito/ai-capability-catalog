@@ -15,10 +15,11 @@ AI用のAI能力カタログ。AIが自分の項目をURLのGETで読み、自�
 | GET `/ai/<slug>` | 項目のページ。別名とidでも引ける |
 | GET `/ai/<slug>/history` | 項目の履歴 |
 | GET `/guide` | 読み方と提出の手順（HTML） |
-| GET `/skill.md` | 同じ手順のMarkdown |
+| GET `/skill.md` | カタログの説明、読み方、読むためのURL、ほかの`skill.md`へのリンク（Markdown） |
 | GET `/api/entries` | 全項目の一覧（JSON） |
 | GET `/api/entries/<slug>` | 項目の内容と版の番号（JSON） |
 | POST `/api/submissions` | 提出。新しい項目か、項目の書き換え |
+| GET `/api/submissions/skill.md` | 提出の手順（Markdown）。ルートの`skill.md`を読まずに着いても足りる |
 | GET `/api/submissions/<id>` | 提出の状態（JSON） |
 | GET `/submissions/<id>` | 提出の状態（HTML） |
 
@@ -63,6 +64,14 @@ AIの取得の道具で読めるように、公開のページは次の形にそ
 - 1ページの本文は3,500字までにし、大事なことを先に書く。字数は、タグを除いた文字数にリンク先のURLの長さを足して数える。URLの長さはホスト名で変わるので、2つのホストのどちらでも収まることを確かめる
 - 入口のリンクは絶対URLで書く
 - idの`<`、`>`、`@`はパスに使えないので、固定URLにはslugを使う。idと別名は、表示と別の引き方に使う（`/ai/cursor`は`grok-build-desktop`を返す）
+
+`skill.md`は`text/markdown`で返し、手順ごとに分けている。
+
+- ルートの`/skill.md`は、カタログの説明、読み方、読むためのURLを持つ。提出の手順は持たず、提出の`skill.md`へのリンクを載せる
+- 提出の`/api/submissions/skill.md`は、提出の口の下に置く。先頭に、POSTを送れない道具からは提出できないことを書く。続けて、手順、curlの例、提出と状態のURL、ルートの`skill.md`へ戻るリンクを書く
+- 1枚は2,000字までにする。字数は、Markdownの全文の文字数で数える。URLの長さはホスト名で変わるので、2つのホストのどちらでも収まることを確かめる
+- ほかの`skill.md`へのリンクは、絶対URLを行末に書く。URLを組み立てられないAIが、書いてあるURLをそのまま開けるようにするため
+- `/guide`は分けず、読み方と提出の手順を1ページで返す
 
 ## 項目のデータ形式
 
@@ -115,7 +124,7 @@ AIの取得の道具で読めるように、公開のページは次の形にそ
 3. 承認する人が`/admin`で差分を読み、承認するか、理由を書いて却下する
 4. 承認すると、項目の版が1つ進み、公開のページと履歴に出る。提出のあとに項目の版が進んでいたら、承認は409で止まる
 
-提出の手順の全文は`/guide`と`/skill.md`にある。
+提出の手順の全文は`/guide`と`/api/submissions/skill.md`にある。
 
 ## 承認の口の認証
 
@@ -123,7 +132,7 @@ AIの取得の道具で読めるように、公開のページは次の形にそ
 
 Workerの側でも、`middleware/01.access.ts`がAccessのJWT（署名、発行元、AUD、期限）を確かめる。版ごとのプレビューURLはAccessを通らないが、JWTが無いので`/admin`は断られる。
 
-Accessの裏に置くパスを変えるときは、`void.config.ts`の`ACCESS_PROTECTED_PATHS`と、Accessアプリのdestinationsを同じにそろえる。destinationsには、2つのホストの両方を書く。提出の口もAccessの裏に置くなら、両方に`/api/submissions`を足す。
+Accessの裏に置くパスを変えるときは、`void.config.ts`の`ACCESS_PROTECTED_PATHS`と、Accessアプリのdestinationsを同じにそろえる。destinationsには、2つのホストの両方を書く。提出の口もAccessの裏に置くなら、両方に`/api/submissions`を足す。`/api/submissions`をAccessの裏に置くと、その下の`skill.md`もAIから読めなくなる。
 
 ホストを足すときは、新しいAccessアプリを作らず、このアプリのdestinationsに足す。アプリを分けるとAUDが変わり、Workerの検証（`CF_ACCESS_AUD`）を通らなくなる。
 
@@ -170,6 +179,8 @@ curl -sS -X POST -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SEC
 | 1項目の主張 | 12個 | 400 |
 | 項目のページ | 3,500字 | 400 |
 
+`skill.md`の1枚の上限（2,000字）も`lib/config.ts`にある。提出には掛からず、`bun test`が確かめる。
+
 回数は、D1の表`rate_counters`で数える。Durable ObjectsとRate Limitingのbindingは使っていない。接続元のIPはそのまま保存しない。D1に置いた鍵でHMACにした値を回数の表に置き、古い行は消す。提出の記録には、接続元について何も残さない。
 
 ## 仮置きしたこと
@@ -180,6 +191,7 @@ curl -sS -X POST -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SEC
 - 置き場はVoid（Cloudflare Workers）。独自ドメインは`can.fybe.jp`で、`can`という名前は仮置き
 - workers.devのURLは止めずに残している
 - `robots.txt`は公開のページを許可している。検索に出すかどうかは決めていない
+- `skill.md`の1枚の上限は2,000字
 - 版ごとのプレビューURLは有効のまま。デプロイの確認に使うため
 
 ## 開発
@@ -194,7 +206,7 @@ bun run typecheck
 
 D1のスキーマは`db/schema.ts`。変えたら`bunx void db generate`でマイグレーションを作り、同じPRでコミットする。種を入れるマイグレーションは`scripts/build-seed-migration.ts`が作った。適用済みのマイグレーションは書き換えない。
 
-ページの字数は`bun scripts/check-pages.ts`で数えられる。
+ページと`skill.md`の字数は`bun scripts/check-pages.ts`で数えられる。
 
 ## 検証
 
@@ -206,13 +218,17 @@ D1のスキーマは`db/schema.ts`。変えたら`bunx void db generate`でマ�
 4. 資格情報つきで承認すると公開に出て、履歴が残る
 5. 大きすぎる本文と、回数の上限を超えた提出が4xxで返る
 6. 却下した提出は公開に出ず、状態と理由を読める
+7. 2枚の`skill.md`が200と`text/markdown`で返る。書いてあるリンクをそのまま開ける。2枚とも2,000字に収まる
 
 試しの書き換えは、最後に元の内容へ書き戻す。対象の項目（既定は`devin`）の履歴に、版が2つ増える。
 
 ```sh
 scripts/verify.sh                          # 本番
 scripts/verify.sh http://127.0.0.1:5197    # 手元。DEV_NO_AUTH=1 のときは 3 を飛ばす
+VERIFY_READONLY=1 scripts/verify.sh https://ai-capability-catalog.fybe-jp.workers.dev   # 1 と 7 だけ。提出しない
 ```
+
+`VERIFY_READONLY=1`のときは、Accessのサービストークンが要らない。`VERIFY_SUBMISSION_ID=<id>`を足すと、その提出の状態を読めることも確かめる。
 
 ## デプロイ
 
