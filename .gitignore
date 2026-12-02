@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.void/
+.void-wrangler.jsonc
+.wrangler/
+.cloudflare/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.DS_Store
+# void init が node_modules へ張るリンク
+.claude/skills/
