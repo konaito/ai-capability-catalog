@@ -38,12 +38,15 @@ const req = (headers: Record<string, string> = {}, method = "POST") => new Reque
 describe("守る範囲", () => {
   test("/admin と、その下だけが当たる", () => {
     for (const p of ["/admin", "/admin/", "/admin/api/submissions", "/admin/submissions/x/approve"]) expect(isProtected(p, env)).toBe(true);
-    for (const p of ["/", "/ai/claude", "/api/submissions", "/administrator", "/guide"]) expect(isProtected(p, env)).toBe(false);
+    for (const p of ["/", "/ai/claude", "/api/submissions", "/api/submissions/skill.md", "/skill.md", "/administrator", "/guide"]) expect(isProtected(p, env)).toBe(false);
   });
 
   test("範囲は設定で足せる", () => {
     const e = { ...env, ACCESS_PROTECTED_PATHS: "/admin, /api/submissions" };
     expect(isProtected("/api/submissions", e)).toBe(true);
+    // 提出の口を Access の裏に置くと、その下の skill.md も裏に入る
+    expect(isProtected("/api/submissions/skill.md", e)).toBe(true);
+    expect(isProtected("/skill.md", e)).toBe(false);
     expect(isProtected("/api/entries", e)).toBe(false);
   });
 });

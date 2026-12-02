@@ -1,8 +1,9 @@
 // 種、項目の検証、ページの字数、差分の確認。D1 を使わない部分だけを見る
 import { describe, expect, test } from "bun:test";
-import { PAGE_BUDGET } from "../lib/config";
+import { existsSync } from "node:fs";
+import { PAGE_BUDGET, SKILL_BUDGET } from "../lib/config";
 import { entryDiff } from "../lib/diff";
-import { guidePage, skillMd } from "../lib/docs";
+import { guidePage, skillLength, skillMd, submitSkillMd } from "../lib/docs";
 import { entryLines, entrySchema, namesOf, submissionSchema } from "../lib/entry";
 import { entryPage, entryPageLength, indexPages, statusPage, textLength } from "../lib/html";
 import { SEED_ENTRIES } from "../seeds/build";
@@ -71,15 +72,63 @@ describe("ページの字数", () => {
     expect(pages[0]).toContain(`href="${origin}/list/2"`);
   });
 
-  test.each(ORIGINS)("手順のページも上限に収まる（%s）", (origin) => {
-    expect(textLength(guidePage(origin))).toBeLessThanOrEqual(PAGE_BUDGET);
-    expect(skillMd(origin)).toContain(`${origin}/api/submissions`);
+  test.each(ORIGINS)("手順のページも上限に収まり、読み方と提出の手順の両方と、2枚の skill.md へのリンクがある（%s）", (origin) => {
+    const html = guidePage(origin);
+    expect(textLength(html)).toBeLessThanOrEqual(PAGE_BUDGET);
+    expect(html).toContain("<h2>読み方</h2>");
+    expect(html).toContain("<h2>直しの提案（提出）</h2>");
+    expect(html).toContain("curl -X POST");
+    expect(html).toContain(`href="${origin}/skill.md"`);
+    expect(html).toContain(`href="${origin}/api/submissions/skill.md"`);
   });
 
   test("ページの中の絶対 URL は、渡した origin だけを向く", () => {
     const other = ORIGINS[1];
     const rows = SEED_ENTRIES.map((e) => ({ slug: e.slug, entryId: e.id }));
-    for (const text of [...indexPages(ORIGIN, rows), guidePage(ORIGIN), skillMd(ORIGIN)]) expect(text).not.toContain(other);
+    for (const text of [...indexPages(ORIGIN, rows), guidePage(ORIGIN), skillMd(ORIGIN), submitSkillMd(ORIGIN)]) expect(text).not.toContain(other);
+  });
+});
+
+describe("skill.md", () => {
+  // ほかの skill.md への絶対 URL。行末に書いたものを、そのまま取り出す
+  const skillLinks = (md: string) => [...md.matchAll(/https?:\/\/\S+\/skill\.md$/gm)].map((m) => m[0]);
+  const nameOf = (md: string) => /^---\nname: (.+)\n/.exec(md)?.[1];
+
+  test.each(ORIGINS)(`2枚とも ${SKILL_BUDGET} 字以内（%s）`, (origin) => {
+    expect(skillLength(skillMd(origin))).toBeLessThanOrEqual(SKILL_BUDGET);
+    expect(skillLength(submitSkillMd(origin))).toBeLessThanOrEqual(SKILL_BUDGET);
+  });
+
+  test.each(ORIGINS)("ルートは提出の手順を持たず、提出の skill.md への絶対 URL を載せる（%s）", (origin) => {
+    const md = skillMd(origin);
+    expect(skillLinks(md)).toEqual([`${origin}/api/submissions/skill.md`]);
+    expect(md).not.toContain("curl -X POST");
+    expect(md).not.toContain("base_rev");
+    expect(md).toContain(`${origin}/ai/<slug>`);
+    // frontmatter しか読まない道具にも、直しを提案できることが伝わる
+    expect(md).toMatch(/^---\nname: ai-capability-catalog\ndescription: .*直しを.*提案できる.*\n---\n/);
+  });
+
+  test.each(ORIGINS)("提出の skill.md は、ルートを読まずに着いても足りる（%s）", (origin) => {
+    const md = submitSkillMd(origin);
+    // POST が要ることを、最初の節より前に書く
+    const lead = md.slice(0, md.indexOf("\n## "));
+    expect(lead).toContain(`POST ${origin}/api/submissions`);
+    expect(lead).toContain("POST を送れない道具");
+    expect(lead).toContain("利用者に直したい内容を伝える");
+    expect(md).toContain("curl -X POST");
+    expect(md).toContain("base_rev");
+    expect(md).toContain(`GET ${origin}/api/entries/<slug>`);
+    expect(md).toContain(`${origin}/api/submissions/<id>`);
+    expect(skillLinks(md)).toEqual([`${origin}/skill.md`]);
+    expect(nameOf(md)).toBeTruthy();
+    expect(nameOf(md)).not.toBe(nameOf(skillMd(origin)));
+  });
+
+  test("skill.md に書いたリンクの先に、ルートのファイルがある", () => {
+    for (const md of [skillMd(ORIGIN), submitSkillMd(ORIGIN)]) {
+      for (const link of skillLinks(md)) expect(existsSync(new URL(`../routes${new URL(link).pathname}.ts`, import.meta.url))).toBe(true);
+    }
   });
 });
 

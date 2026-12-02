@@ -1,9 +1,11 @@
 #!/bin/bash
-# 終わりの条件6つを、動いているサイトに curl で確かめる。失敗があれば終了コード1で終わる。
+# 終わりの条件6つと、2枚の skill.md（7）を、動いているサイトに curl で確かめる。失敗があれば終了コード1で終わる。
 #
 # 使い方:
 #   scripts/verify.sh                                  # 本番
 #   scripts/verify.sh http://127.0.0.1:5197            # 手元（.env に DEV_NO_AUTH=1 があると、条件3は飛ばす）
+#   VERIFY_READONLY=1 scripts/verify.sh <origin>       # GET だけで見られる 1 と 7 だけ。提出しないので、何も残さない
+#   VERIFY_READONLY=1 VERIFY_SUBMISSION_ID=<id> scripts/verify.sh <origin>   # 加えて、実在の提出の状態が読めることを見る
 #
 # 承認に使う Access のサービストークンは、環境変数 CF_ACCESS_CLIENT_ID と CF_ACCESS_CLIENT_SECRET から読む。
 # 無ければ macOS の Keychain（ai-capability-catalog.access-client-id、ai-capability-catalog.access-client-secret）から読む。
@@ -18,15 +20,22 @@ MARK="verify-$(date +%s)-$RANDOM"
 FAIL=0
 LOCAL=0
 case "$ORIGIN" in http://127.0.0.1*|http://localhost*) LOCAL=1 ;; esac
+READONLY="${VERIFY_READONLY:-0}"
+# skill.md 1枚の字数の上限。正本は lib/config.ts
+SKILL_BUDGET="$(sed -n 's/^export const SKILL_BUDGET = \([0-9][0-9]*\);.*/\1/p' "$(dirname "$0")/../lib/config.ts")"
+if [ -z "$SKILL_BUDGET" ]; then
+  echo "lib/config.ts から SKILL_BUDGET を読めない" >&2
+  exit 2
+fi
 
-if [ -z "${CF_ACCESS_CLIENT_ID:-}" ] && [ "$LOCAL" = 0 ]; then
+if [ -z "${CF_ACCESS_CLIENT_ID:-}" ] && [ "$LOCAL" = 0 ] && [ "$READONLY" != 1 ]; then
   CF_ACCESS_CLIENT_ID="$(security find-generic-password -a "$USER" -s ai-capability-catalog.access-client-id -w 2>/dev/null || true)"
   CF_ACCESS_CLIENT_SECRET="$(security find-generic-password -a "$USER" -s ai-capability-catalog.access-client-secret -w 2>/dev/null || true)"
 fi
 AUTH=()
 if [ -n "${CF_ACCESS_CLIENT_ID:-}" ]; then
   AUTH=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
-elif [ "$LOCAL" = 0 ]; then
+elif [ "$LOCAL" = 0 ] && [ "$READONLY" != 1 ]; then
   echo "Access のサービストークンが無い。CF_ACCESS_CLIENT_ID と CF_ACCESS_CLIENT_SECRET を渡すか、Keychain に入れる" >&2
   exit 2
 fi
@@ -38,6 +47,18 @@ head_of() { curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$1"; }
 post() { curl -sS -X POST "$ORIGIN$1" -H 'content-type: application/json' "${@:3}" -d "$2"; }
 admin_post() { curl -sS -X POST "$ORIGIN$1" -H 'content-type: application/json' ${AUTH[@]+"${AUTH[@]}"} -d "$2"; }
 count() { curl -sS "$1" | grep -c -- "$2" || true; }
+finish() {
+  echo
+  if [ "$FAIL" = 0 ]; then echo "全部通った"; exit 0; fi
+  echo "失敗が ${FAIL}件ある"
+  exit 1
+}
+# 標準入力の Markdown から、ほかの skill.md への絶対 URL を取り出す。行末に書いてあるものを、一字も変えずに返す
+skill_links() { grep -oE 'https?://[^[:space:]]+/skill\.md$' || true; }
+# 標準入力の本文にある絶対 URL のうち、行き先が $ORIGIN でないものの数
+foreign_urls() { grep -oE 'https?://[^[:space:]/]+' | grep -cvxF -- "$ORIGIN" || true; }
+# 2枚の skill.md でそろえる応答のヘッダ
+md_headers() { curl -sS -o /dev/null -D - "$1" | tr -d '\r' | grep -iE '^(content-type|access-control-allow-origin|cache-control|x-robots-tag):' | tr 'A-Z' 'a-z' | sort | tr '\n' ' '; }
 
 echo "対象: ${ORIGIN}（試しの印: ${MARK}、書き換える項目: ${SLUG}）"
 
@@ -59,6 +80,41 @@ check "GET /ai/cursor（別名）" "$(head_of "$ORIGIN/ai/cursor")" "200 text/ht
 check "/ai/cursor の中身が grok-build@desktop" "$(count "$ORIGIN/ai/cursor" '<h1>grok-build@desktop</h1>')" "1"
 check "GET /ai/chatgpt%3Cwork%3E（id を URL エンコード）" "$(head_of "$ORIGIN/ai/chatgpt%3Cwork%3E")" "200 text/html; charset=UTF-8"
 check "GET /ai/no-such-entry" "$(head_of "$ORIGIN/ai/no-such-entry")" "404 text/html; charset=UTF-8"
+
+echo "## 7. skill.md は2枚とも 200 と text/markdown で返り、書いてあるリンクをそのまま開ける。1枚は ${SKILL_BUDGET} 字まで"
+MD="200 text/markdown; charset=utf-8"
+check "GET /skill.md" "$(head_of "$ORIGIN/skill.md")" "$MD"
+ROOT_MD="$(curl -sS "$ORIGIN/skill.md")"
+SUBMIT_LINK="$(echo "$ROOT_MD" | skill_links)"
+echo "       ルートの skill.md に書いてあるリンク: $SUBMIT_LINK"
+check "ルートの skill.md に書いてある、ほかの skill.md へのリンクの数" "$(echo "$SUBMIT_LINK" | grep -c . || true)" "1"
+check "そのリンクを一字も変えずに GET" "$(head_of "$SUBMIT_LINK")" "$MD"
+SUBMIT_MD="$(curl -sS "$SUBMIT_LINK")"
+check "開いた先が提出の skill.md（frontmatter の name）" "$(echo "$SUBMIT_MD" | grep -c '^name: ai-capability-catalog-submit$' || true)" "1"
+check "提出の skill.md は、最初の節より前で、POST を送れない道具への案内を書く" "$(echo "$SUBMIT_MD" | sed '/^## /q' | grep -c 'POST を送れない道具（URL を GET するだけの道具）からは提出できない。そのときは、利用者に直したい内容を伝える' || true)" "1"
+check "提出の skill.md に、curl の例がある" "$(echo "$SUBMIT_MD" | grep -c "^curl -X POST $ORIGIN/api/submissions " || true)" "1"
+check "ルートの skill.md に、curl の例が無い" "$(echo "$ROOT_MD" | grep -c 'curl -X POST' || true)" "0"
+BACK_LINK="$(echo "$SUBMIT_MD" | skill_links)"
+echo "       提出の skill.md に書いてある、戻りのリンク: $BACK_LINK"
+check "戻りのリンクを一字も変えずに GET" "$(head_of "$BACK_LINK")" "$MD"
+check "戻った先がルートの skill.md" "$([ -n "$BACK_LINK" ] && [ "$(curl -sS "$BACK_LINK")" = "$ROOT_MD" ] && echo same || echo differ)" "same"
+check "2枚の応答のヘッダが同じ" "$(md_headers "$SUBMIT_LINK")" "$(md_headers "$ORIGIN/skill.md")"
+for u in "$ORIGIN/skill.md" "$SUBMIT_LINK"; do
+  N="$(curl -sS "$u" | jq -Rs length)"
+  echo "       ${u}: ${N} 字、$(curl -sS "$u" | wc -c | tr -d ' ') バイト"
+  check "${u} が1字以上、${SKILL_BUDGET} 字以内" "$([ "${N:-0}" -ge 1 ] && [ "${N:-0}" -le "$SKILL_BUDGET" ] && echo yes || echo no)" "yes"
+done
+check "2枚の skill.md の絶対 URL のうち、行き先が別のホストのものの数" "$(printf '%s\n%s\n' "$ROOT_MD" "$SUBMIT_MD" | foreign_urls)" "0"
+check "でたらめな id の提出の状態は 404 の JSON のまま" "$(head_of "$ORIGIN/api/submissions/s_00000000000000000000000000000000")" "404 application/json"
+
+if [ "$READONLY" = 1 ]; then
+  if [ -n "${VERIFY_SUBMISSION_ID:-}" ]; then
+    check "実在の提出の状態（JSON）" "$(head_of "$ORIGIN/api/submissions/$VERIFY_SUBMISSION_ID")" "200 application/json"
+    check "その状態の id" "$(curl -sS "$ORIGIN/api/submissions/$VERIFY_SUBMISSION_ID" | jq -r .id)" "$VERIFY_SUBMISSION_ID"
+  fi
+  echo "  --   VERIFY_READONLY=1 なので、提出の要る 2 から 6 は確かめていない"
+  finish
+fi
 
 echo "## 2. 匿名で提出を POST できる。その中身は承認まで公開の GET に出ない"
 CUR="$(curl -sS "$ORIGIN/api/entries/$SLUG")"
@@ -136,5 +192,4 @@ echo "       形の合わない本文 {} を25回続けて送った応答:$CODES
 check "429 が1回以上返る" "$(echo "$CODES" | grep -q 429 && echo yes || echo no)" "yes"
 check "400 と 429 のほかは返らない" "$(echo "$CODES" | tr ' ' '\n' | grep -v -e '^$' -e '^400$' -e '^429$' | wc -l | tr -d ' ')" "0"
 
-echo
-if [ "$FAIL" = 0 ]; then echo "全部通った"; else echo "失敗が ${FAIL}件ある"; exit 1; fi
+finish

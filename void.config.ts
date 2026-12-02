@@ -1,7 +1,7 @@
 import { defineConfig } from "void/config";
 
 // AI用のAI能力カタログ。本番は https://can.fybe.jp。https://ai-capability-catalog.fybe-jp.workers.dev でも同じ内容を配る。
-// - 読み（/、/ai/<slug>、/guide、/skill.md、/api/entries）と提出（POST /api/submissions）は認証なし
+// - 読み（/、/ai/<slug>、/guide、/skill.md、/api/submissions/skill.md、/api/entries）と提出（POST /api/submissions）は認証なし
 // - 承認と却下（/admin の下の全部）は Cloudflare Access のアプリ ai-capability-catalog-admin の裏に置く。
 //   Access アプリの destinations には、2つのホストの /admin を両方入れる。
 //   middleware/01.access.ts が JWT を確かめ直すので、Access を通らない URL（版ごとのプレビュー）から /admin を呼んでも断る
