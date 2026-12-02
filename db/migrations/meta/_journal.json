@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796206932828,
+      "tag": "20261202102212_solid_wendell_vaughn",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796206933828,
+      "tag": "20261202110000_seed",
+      "breakpoints": true
+    }
+  ]
+}
