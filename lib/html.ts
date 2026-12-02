@@ -76,7 +76,9 @@ ${more}<p>${LEGEND}</p>
 // 入口のページ。全項目へのリンクを並べる。1枚が PAGE_BUDGET 字を超えるときは、超える前で次のページに分ける
 export function indexPages(origin: string, rows: IndexRow[]): string[] {
   const u = urls(origin);
-  const rowLen = (r: IndexRow) => r.entryId.length + u.entry(r.slug).length + 1;
+  // id は esc を通した長さで数える（textLength は「<」を「&lt;」の4字と数える）。
+  // 元の長さで数えると1行につき最大6字足りず、ホスト名が短くて1枚の行が多いときに上限を超えた
+  const rowLen = (r: IndexRow) => esc(r.entryId).length + u.entry(r.slug).length + 1;
   // リンクの行を除いた部分の字数。ページ送りの行（1ページぶんのリンクで約40字）は、9ページぶんを見込んでおく
   const fixed = textLength(indexPage(origin, [], 1, 1)) + 9 * (u.list(9).length + 8) + 40;
   const pages: IndexRow[][] = [];
