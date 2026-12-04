@@ -109,7 +109,7 @@ $S/cleanup.sh
 - bash 3.2は、`$VAR`の直後に全角文字があると変数名を読み違え、`set -u`で止まる。`${VAR}`と書く。`$S/lint.sh`が見つける（この台本を作るときに、cleanup.shとlocal-checks.shで実際に踏んだ）
 - 独自ドメインを付けた直後などに、手元の既定のリゾルバが`can.fybe.jp`のAを返さないことがあった。doctorが「既定のリゾルバで届かない」と出したら、`dig +short can.fybe.jp @1.1.1.1`を見る。引けていれば、`curl --doh-url https://1.1.1.1/dns-query`か、`resolve = "can.fybe.jp:443:<IP>"`を書いた`.curlrc`を`CURL_HOME`で指して続ける
 - `void.config.ts`に`d1_databases`を書くと、開発サーバーと`void db`のCLIが別のローカルDBを使い、`no such table: entries`になる。書かない
-- verify.shの条件1は、種の32項目へのリンクを`/`だけで探す。入口が`/list/N`に分かれると、`/list/2`以降に回った項目で落ちる。2026-12-04の本番は33項目で入口は1枚。check-approved.shは`/list/N`もたどる
+- verify.shの条件1は、種の32項目へのリンクを、`/`と、`/`に出ている`/list/N`の全部で探す。`/list/N`が`200 text/html; charset=UTF-8`で返ることも見る。2026-12-04の本番は入口が1枚なので、本番のverify.shは`/list/N`をたどる分岐を通らない。分かれた入口では、手元に種より前に並ぶslugの項目を足して確かめた（2026-12-04）
 - 本番の`prod-readonly.sh`は、2ホストでverify.shを流すので約2分かかる
 - 2つのホストのスクリーンショットは、見える中身が同じなのでバイト単位で同じになることがある（2026-12-04のgemini-cliで同じだった）。どちらのホストを開いたかは、`browser-<host>.log`の`url=`の行で示す
 - 開発サーバーは、Specterの他のペインが同じポートを使っていることがある。launch.shは埋まったポートを避けるだけで、他のプロセスは止めない

@@ -27,7 +27,7 @@ Preconditions:
 - 手元なら`$S/doctor.sh local`が通っている。本番なら`$S/doctor.sh <本番の URL>`が通っている
 - 種の32項目が入っている（`/api/entries`が32件以上）
 
-- **入口から全項目へ。** `VERIFY_READONLY=1 scripts/verify.sh <origin>`を走らせる。条件1で、`/`と`/guide`が`200 text/html; charset=UTF-8`、種の32項目の`/ai/<slug>`が全部200で、入口に`href="<origin>/ai/<slug>"`がある
+- **入口から全項目へ。** `VERIFY_READONLY=1 scripts/verify.sh <origin>`を走らせる。条件1で、`/`と`/guide`が`200 text/html; charset=UTF-8`、種の32項目の`/ai/<slug>`が全部200で、入口（`/`と、`/`に出ている`/list/N`）に`href="<origin>/ai/<slug>"`がある
 - **別名とid。** 同じverify.shの条件1で、`/ai/cursor`のh1が`grok-build@desktop`、`/ai/chatgpt%3Cwork%3E`が200、`/ai/no-such-entry`が`404 text/html; charset=UTF-8`
 - **ブラウザで開く。** `$S/prod-readonly.sh <slug>`を走らせる（本番）。agent-browserで`/ai/<slug>`を開き、h1が`/api/entries/<slug>`の`entry.id`と同じで、`ai-<slug>-<can|workersdev>.png`が残る
 - **JSON。** `curl -sS <origin>/api/entries/<slug> | jq '{slug, rev, id: .entry.id}'`を走らせる。`slug`が引数と同じで、`rev`が1以上
@@ -36,7 +36,7 @@ Preconditions:
 
 ## Gotchas
 
-- verify.shの条件1は、入口のリンクを`/`だけで探す。入口が`/list/N`に分かれると、`/list/2`以降に回った種の項目でNGになる。そのときはverify.shを直す。`/list/N`をたどる例はscripts/lib.shの`index_pages`にある
+- verify.shの条件1は、入口のリンクを`/`と、`/`に出ている`/list/N`の全部で探す。`/`はほかの全ページへのリンクを出すので、`/`だけを起点にすれば全ページに届く
 - h1は`esc`を通したid。`chatgpt<work>`はHTMLでは`chatgpt&lt;work&gt;`になる。比べるときは`h1_of`（scripts/lib.sh）で戻す
 - 別名で引いたページには、「〜は、この項目の別名」という段落が足される。字数はその分増える
 - 入口の項目の数は、承認で増える。種の32項目は最低限で、32件ちょうどとは比べない
