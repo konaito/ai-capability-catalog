@@ -33,6 +33,8 @@ elif ! grep -qx 'DEV_NO_AUTH=1' .env; then
   echo ".env に DEV_NO_AUTH=1 の行が無い。手で足してから起動する（このスクリプトは既存の .env を書き換えない）" >&2
   exit 2
 fi
+# 起動の前に、片付けに要る値だけ先に書く。vite が起動直後に落ちても、cleanup.sh が作った .env を消せるようにする
+{ echo "REPO=$REPO"; echo "ENV_CREATED=$ENV_CREATED"; } > "$RUN/server.env"
 
 PORT="${VERIFY_PORT:-5197}"
 for _ in $(seq 1 20); do

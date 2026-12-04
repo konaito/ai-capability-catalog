@@ -21,11 +21,15 @@ LOG="$RUN/cleanup.txt"
         echo "pid $p は起動したものと違う（cwd=${CWD}、${CMD}）。止めない"
       fi
     done
+    [ -z "${PORT:-}" ] && echo "server.env に PORT が無い（起動の前に止まった）"
     for _ in $(seq 1 15); do
+      [ -z "${PORT:-}" ] && break
       [ -z "$(lsof -nP -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null)" ] && break
       sleep 1
     done
-    if [ -z "$(lsof -nP -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null)" ]; then
+    if [ -z "${PORT:-}" ]; then
+      :
+    elif [ -z "$(lsof -nP -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null)" ]; then
       echo "ポート ${PORT} は空いた"
     else
       echo "ポート ${PORT} がまだ使われている: $(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN | tail -n +2)"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 手元の検証を全部流す: bun test、bun run typecheck、bun scripts/check-pages.ts、scripts/verify.sh <手元>。
+# 手元の検証を全部流す: 台本の lint.sh、bun test、bun run typecheck、bun scripts/check-pages.ts、scripts/verify.sh <手元>。
 # 行き先は launch.sh が書いた server.env の ORIGIN だけ。127.0.0.1 か localhost でなければ走らせない
 # （scripts/verify.sh は、引数が無いか本番を渡すと本番に提出と承認を書き込む）。
 # 使い方: local-checks.sh
@@ -16,6 +16,7 @@ fi
 cd "$REPO" || exit 2
 
 FAILED=""
+record lint "$(dirname "$0")/lint.sh" || FAILED="$FAILED lint"
 record bun-test bun test || FAILED="$FAILED bun-test"
 record typecheck bun run typecheck || FAILED="$FAILED typecheck"
 record check-pages bun scripts/check-pages.ts || FAILED="$FAILED check-pages"
