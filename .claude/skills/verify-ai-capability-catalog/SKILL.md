@@ -111,4 +111,5 @@ $S/cleanup.sh
 - `void.config.ts` に `d1_databases` を書くと、開発サーバーと `void db` の CLI が別のローカル DB を使い、`no such table: entries` になる。書かない
 - verify.sh の条件1は、種の32項目へのリンクを `/` だけで探す。入口が `/list/N` に分かれると、`/list/2` 以降に回った項目で落ちる。2026-12-04 の本番は33項目で入口は1枚。check-approved.sh は `/list/N` もたどる
 - 本番の `prod-readonly.sh` は、2ホストで verify.sh を流すので約2分かかる
+- 2つのホストのスクリーンショットは、見える中身が同じなのでバイト単位で同じになることがある（2026-12-04 の gemini-cli で同じだった）。どちらのホストを開いたかは、`browser-<host>.log` の `url=` の行で示す
 - 開発サーバーは、Specter の他のペインが同じポートを使っていることがある。launch.sh は埋まったポートを避けるだけで、他のプロセスは止めない
