@@ -9,5 +9,8 @@ dist/
 .env.*
 *.tsbuildinfo
 .DS_Store
-# void init が node_modules へ張るリンク
-.claude/skills/
+# void init が node_modules へ張るリンク。検証の台本だけは追跡する
+.claude/skills/*
+!.claude/skills/verify-ai-capability-catalog/
+# 検証の証拠。本体の checkout の artifacts/ に置き、コミットしない
+artifacts/
