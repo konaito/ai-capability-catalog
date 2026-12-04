@@ -47,6 +47,14 @@ head_of() { curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$1"; }
 post() { curl -sS -X POST "$ORIGIN$1" -H 'content-type: application/json' "${@:3}" -d "$2"; }
 admin_post() { curl -sS -X POST "$ORIGIN$1" -H 'content-type: application/json' ${AUTH[@]+"${AUTH[@]}"} -d "$2"; }
 count() { curl -sS "$1" | grep -c -- "$2" || true; }
+# 入口の2ページ目から先（/list/N）の URL。項目が1枚に収まらないときだけ、/ にリンクが出る。/ はほかの全ページへのリンクを出す
+list_urls() { curl -sS "$ORIGIN/" | grep -oE "href=\"$ORIGIN/list/[0-9]+\"" | sed -e 's/^href="//' -e 's/"$//' | sort -u || true; }
+# 入口（/ と、/ に出ている /list/N）の HTML を全部つなげて返す
+index_pages() {
+  local u
+  curl -sS "$ORIGIN/"
+  for u in $(list_urls); do curl -sS "$u"; done
+}
 finish() {
   echo
   if [ "$FAIL" = 0 ]; then echo "全部通った"; exit 0; fi
@@ -67,13 +75,19 @@ check "GET /" "$(head_of "$ORIGIN/")" "200 text/html; charset=UTF-8"
 check "GET /guide" "$(head_of "$ORIGIN/guide")" "200 text/html; charset=UTF-8"
 SLUGS="$(curl -sS "$ORIGIN/api/entries" | jq -r '.entries[].slug')"
 check "/api/entries の項目の数が32以上" "$([ "$(echo "$SLUGS" | grep -c .)" -ge 32 ] && echo yes || echo no)" "yes"
+LISTS="$(list_urls)"
+echo "       入口の枚数: $(($(echo "$LISTS" | grep -c . || true) + 1))（/ と、/ に出ている /list/N）"
+for u in $LISTS; do
+  check "GET ${u#"$ORIGIN"}" "$(head_of "$u")" "200 text/html; charset=UTF-8"
+done
+INDEX="$(index_pages)"
 BAD=0
 for s in chatgpt chatgpt-work chatgpt-work-desktop codex codex-cloud chatgpt-dots claude claude-desktop claude-code claude-code-web claude-chrome claude-m365 \
   grok grok-bot grok-build grok-build-desktop muse muse-code gemini gemini-task antigravity dia hermes opencode m365-copilot m365-copilot-cowork \
   github-copilot perplexity-computer perplexity-comet manus openclaw devin; do
   r="$(head_of "$ORIGIN/ai/$s")"
   if [ "$r" != "200 text/html; charset=UTF-8" ]; then echo "       /ai/$s -> $r"; BAD=$((BAD + 1)); fi
-  if ! curl -sS "$ORIGIN/" | grep -q "href=\"$ORIGIN/ai/$s\""; then echo "       入口に /ai/$s へのリンクが無い"; BAD=$((BAD + 1)); fi
+  if ! echo "$INDEX" | grep -q "href=\"$ORIGIN/ai/$s\""; then echo "       入口（/ と /list/N）に /ai/$s へのリンクが無い"; BAD=$((BAD + 1)); fi
 done
 check "種の32項目が全部 200 text/html で、入口からリンクされている（外れた数）" "$BAD" "0"
 check "GET /ai/cursor（別名）" "$(head_of "$ORIGIN/ai/cursor")" "200 text/html; charset=UTF-8"
@@ -167,7 +181,7 @@ RES="$(admin_post "/admin/api/submissions/$RID/reject" "$(jq -nc --arg r "$REASO
 echo "       $RES"
 check "却下の応答の status" "$(echo "$RES" | jq -r .status)" "rejected"
 check "却下した項目の固定 URL は 404" "$(curl -sS -o /dev/null -w '%{http_code}' "$ORIGIN/ai/$NEWSLUG")" "404"
-check "入口に、却下した項目が出ない" "$(count "$ORIGIN/" "$NEWSLUG")" "0"
+check "入口（/ と /list/N）に、却下した項目が出ない" "$(index_pages | grep -c -- "$NEWSLUG" || true)" "0"
 check "/api/entries に、却下した項目が出ない" "$(count "$ORIGIN/api/entries" "$NEWSLUG")" "0"
 check "提出の状態（JSON）に却下と理由が出る" "$(curl -sS "$ORIGIN/api/submissions/$RID" | jq -r '.status + ": " + .reason')" "rejected: $REASON"
 check "提出の状態（HTML）に理由が出る" "$(count "$ORIGIN/submissions/$RID" "$REASON")" "1"
