@@ -60,13 +60,13 @@ bun run typecheck
 | `void.config.ts`の`cloudflare.routes` | 本番の独自ドメイン（`can.fybe.jp`） |
 | `void.config.ts`の`worker.vars`の`CF_ACCESS_TEAM_DOMAIN`と`CF_ACCESS_AUD` | 本番のAccessのチームのドメインと、Accessアプリの値 |
 | `void.lock.json` | 本番のアカウントのIDと、D1の`database_id` |
-| GitHubのsecretの`CLOUDFLARE_API_TOKEN`と、variableの`CLOUDFLARE_WORKERS_SUBDOMAIN` | `.github/workflows/void-deploy.yml`が読む値。リポジトリには入っていない |
+| Workers Buildsのビルド用のトークンと、デプロイコマンドの`CLOUDFLARE_WORKERS_SUBDOMAIN` | 本番のアカウントのトークンと、workers.devのサブドメイン。CloudflareのWorkerのSettings → Buildsにあり、リポジトリには入っていない |
 | `scripts/verify.sh`の既定の行き先と、Keychainの項目名 | 本番のURLと、本番のサービストークンの置き場 |
 | `scripts/check-pages.ts`、`test/catalog.test.ts`、`lib/html.ts`の`entryPageLength`にあるホスト名 | 本番の2つのホスト。ページの字数は、ホスト名の長さで変わる |
 
 - `void.lock.json`には、Voidがデプロイで作ったリソースのIDが入る。別のアカウントへ出すときにこのファイルをどう扱うかは、確かめていない
 - `/admin`の下は、AccessのJWTが無い要求を断る。承認の口を使うには、`/admin`の前に自分のAccessアプリを置く。本番のAccessアプリの宛先とポリシーは[docs/operations.md](docs/operations.md)にある
-- デプロイは、mainへのpushで`.github/workflows/void-deploy.yml`が行う
+- デプロイは、mainへのpushでCloudflare Workers Buildsが行う。設定は[docs/operations.md](docs/operations.md)の「デプロイ」にある
 
 ## ライセンス
 

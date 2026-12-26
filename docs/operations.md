@@ -78,6 +78,14 @@ VERIFY_READONLY=1 scripts/verify.sh https://ai-capability-catalog.fybe-jp.worker
 
 ## デプロイ
 
-本番へのデプロイは、mainへのマージで`.github/workflows/void-deploy.yml`が行う。手元の`void deploy`は使わない。未適用のD1マイグレーションは、デプロイのときに当たる。
+本番へのデプロイは、mainへのマージでCloudflare Workers Buildsが行う。手元の`void deploy`は使わない。未適用のD1マイグレーションは、デプロイのときに当たる。
+
+設定は、CloudflareのWorker「ai-capability-catalog」のSettings → Buildsにある。
+
+- GitHubは`konaito/ai-capability-catalog`、本番は`main`、ルートは`/`。プレビュービルドは無効で、PRのブランチはビルドしない
+- ビルドコマンドは`bun install --frozen-lockfile && bun run typecheck && bun test`
+- デプロイコマンドは`CLOUDFLARE_WORKERS_SUBDOMAIN=fybe-jp bash scripts/deploy-workers-builds.sh`。Voidが既知の3種類の失敗で止まったときだけ、150秒あけて2回までやり直す
+- 認証には、Workers Buildsに登録したビルド用のトークンを使う。値はリポジトリに書かない
+- 結果は`cf builds list --worker <WorkerのID>`で確かめる。失敗したら`cf builds logs <ビルドのUUID>`で原因を調べる
 
 PRを出す前に`cloudflare-do-safety`スキルを実行し、結果をPR本文に書く。
