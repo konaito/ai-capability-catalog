@@ -2,8 +2,10 @@
 
 AI用のAI能力カタログ。全体の説明はREADME.md、本番を運用する手順はdocs/operations.md、PRを出す人向けの決まりはCONTRIBUTING.mdにある。
 
-- PR を出す前に `cloudflare-do-safety` スキルを実行し、結果を PR 本文の「cloudflare-do-safety」欄に書く。本番デプロイは main へのマージで `.github/workflows/void-deploy.yml` が行う
+- PR を出す前に `cloudflare-do-safety` スキルを実行し、結果を PR 本文の「cloudflare-do-safety」欄に書く
+- 本番デプロイは main への push で Cloudflare Workers Builds が行う。設定は docs/operations.md の「デプロイ」にある
 - 手元の`void deploy`は使わない
+- `.github/workflows/void-deploy.yml` などのデプロイ用 workflow は足し直さない。足すと Workers Builds と二重にデプロイされる
 - 公開の内容を変えるのは、`lib/store.ts`の`approve`と`removeEntry`だけにする。提出を受ける口から`entries`を書き換えない
 - GETで書き込む口を作らない
 - 公開のページは`text/html`、固定URL、クエリなし、1ページ3,500字までにする。足したら`bun test`と`bun scripts/check-pages.ts`で字数を確かめる
